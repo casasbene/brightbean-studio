@@ -72,7 +72,7 @@ def _visible_messages_qs(request: HttpRequest) -> QuerySet[InboxMessage]:
     return InboxMessage.objects.filter(
         workspace_id=request.api_key.workspace_id,  # type: ignore[attr-defined]
         social_account_id__in=_allowlisted_account_ids(request),
-    ).select_related("social_account")
+    ).select_related("social_account", "related_post__post")
 
 
 def _get_message(request: HttpRequest, message_id: uuid.UUID) -> InboxMessage:

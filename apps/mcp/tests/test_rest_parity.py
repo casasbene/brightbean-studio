@@ -512,9 +512,30 @@ def inbox_message(db, workspace, social_account):
     )
 
 
+@pytest.fixture(params=["external", "linked", "unknown"])
+def inbox_origin(request, inbox_message, user):
+    """Exercise external posts, internally linked posts, and genuinely unknown origins."""
+    if request.param == "unknown":
+        return "", ""
+    url = "https://www.instagram.com/reel/isolated-context-test/"
+    inbox_message.extra = {"post_permalink_url": url, "access_token": "must-not-be-exposed"}
+    if request.param == "external":
+        inbox_message.extra.update(post_id="native-media-123", stored_post_id="native-media-123")
+    else:
+        post = Post.objects.create(workspace=inbox_message.workspace, author=user, caption="Linked post")
+        inbox_message.related_post = PlatformPost.objects.create(
+            post=post,
+            social_account=inbox_message.social_account,
+            status="published",
+            platform_post_id="native-media-123",
+        )
+    inbox_message.save()
+    return "native-media-123", url
+
+
 @pytest.mark.django_db
 class TestRestMcpInboxParity:
-    def test_get_inbox_message_bodies_match(self, client_with_token, inbox_message):
+    def test_get_inbox_message_bodies_match(self, client_with_token, inbox_message, inbox_origin):
         from apps.inbox.models import InboxReply
 
         InboxReply.objects.create(inbox_message=inbox_message, body="a draft reply")
@@ -542,8 +563,10 @@ class TestRestMcpInboxParity:
             "MCP and REST disagree on the InboxMessageResponse payload. "
             "Both surfaces must call InboxMessageResponse.from_message."
         )
+        assert (rest_body["source_post_id"], rest_body["source_post_url"]) == inbox_origin
+        assert "must-not-be-exposed" not in json.dumps(rest_body)
 
-    def test_list_inbox_messages_matches_rest_list(self, client_with_token, inbox_message):
+    def test_list_inbox_messages_matches_rest_list(self, client_with_token, inbox_message, inbox_origin):
         from apps.inbox.models import InboxReply
 
         InboxReply.objects.create(inbox_message=inbox_message, body="draft")
@@ -561,3 +584,6 @@ class TestRestMcpInboxParity:
         mcp_body = json.loads(mcp.json()["result"]["content"][0]["text"])
 
         assert mcp_body == rest_body
+        message = rest_body["messages"][0]
+        assert (message["source_post_id"], message["source_post_url"]) == inbox_origin
+        assert "must-not-be-exposed" not in json.dumps(rest_body)

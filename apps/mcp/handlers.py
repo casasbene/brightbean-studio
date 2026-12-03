@@ -1259,7 +1259,7 @@ def _visible_inbox_qs(api_key):
     return InboxMessage.objects.filter(
         workspace_id=api_key.workspace_id,
         social_account_id__in=allowed,
-    ).select_related("social_account")
+    ).select_related("social_account", "related_post__post")
 
 
 def _get_inbox_message_for_key(api_key, message_id_str: str) -> InboxMessage:
@@ -1360,7 +1360,10 @@ register_tool(
         description=(
             "List inbound inbox items (comments, mentions, DMs, reviews) for the accounts this "
             "API key is allowed to act on, newest first. Each item carries its reply thread "
-            "(including any draft replies). Optional `status` (unread/open/resolved/archived), "
+            "(including any draft replies), plus `source_post_id` and `source_post_url` when known, "
+            "even if `related_post_id` is null (post published outside Studio). "
+            "Include the source link when presenting comments so the user can identify the post. "
+            "Optional `status` (unread/open/resolved/archived), "
             "`message_type` (comment/mention/dm/review) and `social_account_id` filters, plus "
             "`limit` (default 50, max 100). When more remain, `next_cursor` is non-null — pass it "
             "back as `cursor`. Requires the use_inbox permission."
@@ -1405,7 +1408,9 @@ register_tool(
         name="get_inbox_message",
         description=(
             "Retrieve one inbox message by ID, including its full reply thread and any draft "
-            "replies. Returns 'Inbox message not found' for IDs outside this key's workspace or "
+            "replies. `source_post_id` and `source_post_url` identify the upstream post when known, "
+            "independent of the optional internal `related_post_id`. "
+            "Returns 'Inbox message not found' for IDs outside this key's workspace or "
             "account allowlist (same as a truly nonexistent ID). Requires the use_inbox permission."
         ),
         input_schema={

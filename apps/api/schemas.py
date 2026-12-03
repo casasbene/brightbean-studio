@@ -770,6 +770,12 @@ class InboxMessageResponse(Schema):
     sender_handle: str = ""
     body: str
     related_post_id: uuid.UUID | None = None
+    source_post_id: str = Field(
+        "", description="Origin post ID on the social platform, including posts published outside Studio. Empty if unknown."
+    )
+    source_post_url: str = Field(
+        "", description="Stored public permalink of the origin post. Independent of related_post_id; empty if unavailable."
+    )
     received_at: dt.datetime
     created_at: dt.datetime
     replies: list[InboxReplyResponse] = Field(default_factory=list)
@@ -784,8 +790,10 @@ class InboxMessageResponse(Schema):
 
     @classmethod
     def from_message(cls, message, *, include_replies: bool = False) -> InboxMessageResponse:
+        from apps.inbox.post_context import source_post_reference
         from apps.inbox.reply_policy import reply_eligibility
 
+        source_post_id, source_post_url = source_post_reference(message)
         replies: list[InboxReplyResponse] = []
         if include_replies:
             if "replies" in getattr(message, "_prefetched_objects_cache", {}):
@@ -805,6 +813,8 @@ class InboxMessageResponse(Schema):
             sender_handle=message.sender_handle or "",
             body=message.body or "",
             related_post_id=message.related_post_id,
+            source_post_id=source_post_id,
+            source_post_url=source_post_url,
             received_at=message.received_at,
             created_at=message.created_at,
             replies=replies,
