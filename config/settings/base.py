@@ -415,6 +415,11 @@ CSP_CONNECT_SRC = ("'self'", "https://cdn.jsdelivr.net")
 CSP_MEDIA_SRC = ("'self'", "blob:", "https:")
 CSP_FORM_ACTION = (
     "'self'",
+    # Chromium also checks the redirect after a form POST against form-action.
+    # OAuth consent posts locally, then returns to the MCP client's callback.
+    # Keep explicit trusted origins; do not permit arbitrary HTTPS destinations.
+    "https://chatgpt.com",
+    "https://claude.ai",
     "https://accounts.google.com",
     "https://checkout.stripe.com",
     "https://billing.stripe.com",
